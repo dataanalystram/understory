@@ -1,0 +1,22 @@
+[
+ {
+  "plot_id": "HN-001",
+  "file": "hn_inside.jpg",
+  "kind": "photo"
+ },
+ {
+  "plot_id": "HN-003",
+  "file": "hn_outside.jpg",
+  "kind": "photo"
+ },
+ {
+  "plot_id": "CI-002",
+  "file": "ci_inside.jpg",
+  "kind": "photo"
+ },
+ {
+  "plot_id": "HN-001",
+  "file": "hn_declaration.png",
+  "kind": "document"
+ }
+]

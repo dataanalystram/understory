@@ -1,0 +1,24 @@
+[project]
+name = "understory"
+version = "0.1.0"
+description = "A second look at plots flagged under the EU Deforestation Regulation, with Nemotron 3.5 Super VL on Nebius Token Factory."
+requires-python = ">=3.11"
+license = "MIT"
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "B008", "UP042", "E501", "B905", "B019", "S608"]  # S608: table names are allow-listed; values are bound
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B017"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.bandit]
+exclude_dirs = ["tests"]

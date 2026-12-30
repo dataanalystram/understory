@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Understory dossier — {{ ship.name }}</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm; @bottom-left { content: "Understory dossier · {{ ship.id }}"; font: 7.5pt monospace; color:#6b665c }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt monospace; color:#6b665c } }
+* { box-sizing: border-box }
+body { font-family: Georgia, "Times New Roman", serif; color:#1c1a17; font-size: 9.5pt; line-height: 1.45; margin:0 }
+h1 { font-size: 24pt; font-weight: 400; margin: 0 0 4mm; letter-spacing: -0.01em }
+h2 { font-size: 13pt; font-weight: 400; margin: 8mm 0 3mm; border-top: 0.6pt solid #1c1a17; padding-top: 2mm }
+h3 { font-size: 10.5pt; margin: 0 0 1.5mm }
+.mono, table.data td.num, .kicker { font-family: "DejaVu Sans Mono", monospace; font-size: 7.8pt }
+.kicker { text-transform: uppercase; letter-spacing: .08em; color:#6b665c }
+.warn { border: 0.8pt solid #9a3324; color:#7a2416; padding: 2.5mm 3mm; margin: 4mm 0; font-size: 8.8pt }
+.note { border-left: 2pt solid #1c1a17; padding-left: 3mm; margin: 3mm 0 }
+table.data { width:100%; border-collapse: collapse; font-size: 8.2pt }
+table.data th { text-align:left; font-weight: 400; color:#6b665c; border-bottom: 0.6pt solid #1c1a17; padding: 1mm 1.5mm }
+table.data td { border-bottom: 0.3pt solid #cfc8b8; padding: 1mm 1.5mm; vertical-align: top }
+.pill { font-family: "DejaVu Sans Mono", monospace; font-size: 7.2pt; padding: .3mm 1.5mm; border: .6pt solid currentColor; white-space: nowrap }
+.likely_false_positive { color:#2f5d3a } .real_clearing { color:#9a3324 } .insufficient_evidence { color:#8a5a00 } .pending { color:#6b665c }
+.plot { page-break-inside: avoid; border-top: 0.4pt solid #cfc8b8; padding-top: 3mm; margin-top: 4mm }
+.chips { display:flex; gap: 2mm; margin: 2mm 0 }
+.chips figure { margin:0; width: 39mm } .chips img { width: 39mm; height: 39mm; image-rendering: pixelated; display:block }
+.chips figcaption { font-family: monospace; font-size: 6.8pt; color:#6b665c }
+.grid2 { display:flex; gap: 6mm } .grid2 > div { flex: 1 }
+ul { margin: 1mm 0 1mm 4mm; padding:0 }
+</style></head><body>
+<div class="kicker">Understory · evidence dossier · {{ generated }}</div>
+<h1>{{ ship.name }}</h1>
+<table class="data" style="width:auto">
+<tr><td>Commodity</td><td>{{ ship.commodity }} (HS {{ ship.hs_code or "—" }})</td></tr>
+<tr><td>Origin</td><td>{{ ship.region }}, {{ ship.country }}</td></tr>
+<tr><td>Supplier</td><td>{{ ship.supplier }}</td></tr>
+<tr><td>Plots</td><td>{{ ship.counts.plots }} · {{ ship.counts.flagged }} flagged by the 2020 forest screen</td></tr>
+</table>
+<div class="warn"><strong>This dossier supports human due diligence. It is not a compliance determination.</strong>
+Understory does not decide whether a product is compliant with Regulation (EU) 2023/1115. The importer's reviewer signs off each plot.
+{% if ship.demo %} <br>DEMO DATA: plot outlines and the supplier are fictional; imagery and forest layers are real public data.{% endif %}
+{% if fixture %} <br>FIXTURE MODE: second-look verdicts in this file come from recorded fixtures, not a live model call. Token counts are estimates.{% endif %}</div>
+
+<h2>Summary</h2>
+<table class="data">
+<tr><th>Outcome</th><th>Plots</th></tr>
+<tr><td>Clear at screening (no 2020 forest overlap)</td><td class="num">{{ ship.counts.clear }}</td></tr>
+<tr><td><span class="pill likely_false_positive">Likely false positive</span></td><td class="num">{{ ship.counts.likely_false_positive }}</td></tr>
+<tr><td><span class="pill real_clearing">Real clearing after 2020</span></td><td class="num">{{ ship.counts.real_clearing }}</td></tr>
+<tr><td><span class="pill insufficient_evidence">Insufficient evidence</span></td><td class="num">{{ ship.counts.insufficient_evidence }}</td></tr>
+<tr><td>Signed off by a reviewer</td><td class="num">{{ ship.counts.signed_off }} of {{ ship.counts.plots }}</td></tr>
+</table>
+
+<h2>All plots</h2>
+<table class="data">
+<tr><th>Plot</th><th>Area ha</th><th>2020 forest %</th><th>Loss after 2020 %</th><th>Second look</th><th>Confidence</th><th>Sign-off</th></tr>
+{% for p in plots %}
+<tr><td class="mono">{{ p.id }}</td><td class="num">{{ p.area_ha }}</td><td class="num">{{ p.layers.forest2020_pct if p.layers else "—" }}</td>
+<td class="num">{{ p.layers.loss_post2020_pct if p.layers else "—" }}</td>
+<td>{% if p.screen and p.screen.flagged %}{% set f = (p.verdict or {}).get('final','pending') %}<span class="pill {{ f }}">{{ labels[f] }}</span>{% else %}clear at screening{% endif %}</td>
+<td class="num">{{ "%.2f"|format(p.verdict.confidence) if p.verdict else "—" }}</td>
+<td>{{ decisions[p.signoff.decision] ~ " — " ~ p.signoff.reviewer if p.signoff else "open" }}</td></tr>
+{% endfor %}
+</table>
+
+<h2>Flagged plots, one by one</h2>
+{% for p in flagged %}
+<div class="plot">
+<h3><span class="mono">{{ p.id }}</span> · <span class="pill {{ p._final }}">{{ p._label }}</span></h3>
+<div class="chips">
+{% if p._chips.before %}<figure><img src="{{ p._chips.before }}"><figcaption>True colour · {{ p.series[1].date if p.series|length > 1 else "2020" }}</figcaption></figure>{% endif %}
+{% if p._chips.after %}<figure><img src="{{ p._chips.after }}"><figcaption>True colour · {{ p.series[-1].date if p.series else "latest" }}</figcaption></figure>{% endif %}
+{% if p._chips.ndvi_before %}<figure><img src="{{ p._chips.ndvi_before }}"><figcaption>NDVI 2020</figcaption></figure>{% endif %}
+{% if p._chips.ndvi_after %}<figure><img src="{{ p._chips.ndvi_after }}"><figcaption>NDVI latest</figcaption></figure>{% endif %}
+</div>
+<div class="grid2"><div>
+<div class="kicker">Screen</div><ul>{% for r in p.screen.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+<div class="kicker">NDVI, dry season</div>
+<div class="mono">{% for s in p.series %}{{ s.year }} {{ s.ndvi_mean }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+</div><div>
+{% if p.verdict and p.verdict.primary %}
+<div class="kicker">Second look ({{ p.verdict.model }})</div>
+<div class="note">{{ p.verdict.primary.reasoning_summary }}</div>
+<div class="kicker">Visual cues</div><ul>{% for c in p.verdict.primary.cues %}<li>{{ c.year }} · {{ c.label }}</li>{% endfor %}</ul>
+<div class="kicker">Rules applied</div><ul>{% for r in p.verdict.rules %}<li>{{ r }}</li>{% endfor %}</ul>
+{% if p.verdict.primary.evidence_needed %}<div class="kicker">Evidence that would settle it</div><ul>{% for e in p.verdict.primary.evidence_needed %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% else %}<p>No second look recorded.</p>{% endif %}
+</div></div>
+{% if p.signoff %}<p class="mono">Sign-off: {{ decisions[p.signoff.decision] }} · {{ p.signoff.reviewer }} · {{ p.signoff.at }}{% if p.signoff.note %} · “{{ p.signoff.note }}”{% endif %}</p>
+{% else %}<p class="mono">Sign-off: open</p>{% endif %}
+</div>
+{% endfor %}
+
+<h2>Audit trail</h2>
+<table class="data" style="width:auto">
+<tr><td>Model</td><td class="mono">{{ settings.model }}</td></tr>
+<tr><td>Provider</td><td>{{ settings.provider }} (OpenAI-compatible endpoint {{ settings.base_url }})</td></tr>
+<tr><td>Inference mode</td><td>{{ settings.mode }}{% if fixture %} — recorded fixtures, no model call{% endif %}</td></tr>
+<tr><td>Self-consistency</td><td>{{ settings.samples }} samples per plot; disagreement, low confidence or a contradicting loss layer ⇒ insufficient evidence</td></tr>
+<tr><td>Tokens</td><td class="mono">{{ "{:,}".format(totals.prompt) }} in · {{ "{:,}".format(totals.completion) }} out</td></tr>
+<tr><td>Cost</td><td class="mono">US$ {{ "%.4f"|format(totals.cost) }} at $0.30 / 1M in, $0.06 cached, $0.90 out{% if fixture %} (estimated){% endif %}</td></tr>
+<tr><td>Software</td><td class="mono">understory {{ version }}</td></tr>
+<tr><td>Dossier digest</td><td class="mono">sha256 {{ digest }}</td></tr>
+</table>
+<h3 style="margin-top:4mm">Sources</h3>
+<ul>
+<li>{{ ship.sources.sentinel2 }}</li>
+<li>{{ ship.sources.forest_baseline }}</li>
+<li>{{ ship.sources.loss }}</li>
+{% for s in ship.scenes %}<li class="mono">{{ s.year }} scene {{ s.scene }} ({{ s.date }})</li>{% endfor %}
+</ul>
+<h3 style="margin-top:4mm">Model calls</h3>
+<table class="data">
+<tr><th>Time (UTC)</th><th>Plot</th><th>Purpose</th><th>Mode</th><th>In</th><th>Out</th><th>US$</th></tr>
+{% for r in usage %}<tr><td class="num">{{ r.ts }}</td><td class="mono">{{ r.plot_id }}</td><td>{{ r.purpose }}</td><td>{{ r.mode }}</td>
+<td class="num">{{ r.prompt_tokens }}</td><td class="num">{{ r.completion_tokens }}</td><td class="num">{{ "%.5f"|format(r.cost_usd) }}</td></tr>{% endfor %}
+</table>
+</body></html>
